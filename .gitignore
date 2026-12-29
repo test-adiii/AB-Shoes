@@ -6,8 +6,16 @@ instance/
 .env
 node_modules/
 static/react-dist/
+
+# Ignore uploads by default
 static/uploads/*
 !static/uploads/.gitkeep
-!static/uploads/badminton.svg
-!static/uploads/running.svg
-!static/uploads/360-test-*.svg
+
+# Include image files
+!static/uploads/*.png
+!static/uploads/*.jpg
+!static/uploads/*.jpeg
+!static/uploads/*.webp
+
+# Include SVG files
+!static/uploads/*.svg
