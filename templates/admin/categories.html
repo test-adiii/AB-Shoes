@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Categories — AB Brand Shoes{% endblock %}
+{% block content %}
+<section class="form-shell">
+  <div class="form-heading">
+    <div>
+      <p class="eyebrow">Storefront navigation</p>
+      <h1>Categories</h1>
+    </div>
+    <a href="{{ url_for('admin_dashboard') }}">← Back to products</a>
+  </div>
+
+  <form class="category-add" method="post" action="{{ url_for('admin_category_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="new-category-name">Category name
+      <input id="new-category-name" name="name" placeholder="e.g. Basketball Shoes" required>
+    </label>
+    <label for="new-category-slug">URL slug
+      <input id="new-category-slug" name="slug" placeholder="basketball" required>
+    </label>
+    <button class="button" type="submit">Add category</button>
+  </form>
+
+  <div class="category-list">
+    {% for category in categories %}
+    <form class="category-row" method="post" action="{{ url_for('admin_category_edit', category_id=category.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Name
+        <input name="name" value="{{ category.name }}" required>
+      </label>
+      <label>URL slug
+        <input name="slug" value="{{ category.slug }}" required>
+      </label>
+      <button class="button secondary" type="submit">Save</button>
+    </form>
+    <form method="post" action="{{ url_for('admin_category_delete', category_id=category.id) }}" onsubmit="return confirm('Delete this category?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="danger" type="submit">Delete</button>
+    </form>
+    {% else %}
+    <p>No categories configured.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

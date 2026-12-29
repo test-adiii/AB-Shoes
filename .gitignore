@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+instance/
+.env
+node_modules/
+static/react-dist/
+static/uploads/*
+!static/uploads/.gitkeep
+!static/uploads/badminton.svg
+!static/uploads/running.svg
+!static/uploads/360-test-*.svg

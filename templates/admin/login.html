@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Admin login — AB Brand Shoes{% endblock %}
+{% block content %}
+<section class="login-shell">
+  <div class="login-card">
+    <p class="eyebrow">Private area</p>
+    <h1>Admin login</h1>
+    <p>Manage catalog visibility, inventory, and product details.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button class="button" type="submit">Sign in</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

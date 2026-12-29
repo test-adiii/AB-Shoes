@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Social settings — AB Brand Shoes{% endblock %}
+{% block content %}
+<section class="form-shell">
+  <div class="form-heading">
+    <div>
+      <p class="eyebrow">Storefront links</p>
+      <h1>Social settings</h1>
+    </div>
+    <a href="{{ url_for('admin_dashboard') }}">← Back to products</a>
+  </div>
+
+  <form class="settings-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="whatsapp_number">WhatsApp number
+      <input id="whatsapp_number" name="whatsapp_number" value="{{ settings.whatsapp_number }}" placeholder="03248712885" required>
+      <small>Enter the number with country code or local digits.</small>
+    </label>
+    <label for="jazzcash_number">JazzCash payment number
+      <input id="jazzcash_number" name="jazzcash_number" value="{{ settings.jazzcash_number }}" placeholder="03248712885" required>
+    </label>
+    <label for="jazzcash_title">JazzCash account title
+      <input id="jazzcash_title" name="jazzcash_title" value="{{ settings.jazzcash_title }}" placeholder="Muhammad mushtaq raza" required>
+    </label>
+    <label for="instagram_url">Instagram link
+      <input id="instagram_url" name="instagram_url" type="url" value="{{ settings.instagram_url }}" placeholder="https://instagram.com/your-profile">
+    </label>
+    <label for="facebook_url">Facebook link
+      <input id="facebook_url" name="facebook_url" type="url" value="{{ settings.facebook_url }}" placeholder="https://facebook.com/your-page">
+    </label>
+    <label for="tiktok_url">TikTok link
+      <input id="tiktok_url" name="tiktok_url" type="url" value="{{ settings.tiktok_url }}" placeholder="https://tiktok.com/@your-profile">
+    </label>
+    <button class="button" type="submit">Save social settings</button>
+  </form>
+</section>
+{% endblock %}

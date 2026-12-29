@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if edit else 'Add' }} shoe — AB Brand Shoes{% endblock %}
+{% block content %}
+<section class="form-shell">
+  <div class="form-heading">
+    <div>
+      <p class="eyebrow">{{ 'Update catalog' if edit else 'New catalog item' }}</p>
+      <h1>{{ 'Edit shoe' if edit else 'Add a shoe' }}</h1>
+    </div>
+    <a href="{{ url_for('admin_dashboard') }}">← Back to products</a>
+  </div>
+
+  <form class="product-form" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <label for="name">Name
+        <input id="name" name="name" value="{{ product.name or '' }}" minlength="2" maxlength="120" required>
+      </label>
+      <label for="category">Category
+        <select id="category" name="category" required>
+          <option value="">Choose category</option>
+          {% for category in categories %}
+          <option value="{{ category.slug }}" {% if product.category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label for="price">Price in PKR
+        <input id="price" name="price" type="number" min="0.01" max="999999" step="0.01" value="{{ product.price or '' }}" required>
+      </label>
+      <label for="stock_quantity">Stock quantity
+        <input id="stock_quantity" name="stock_quantity" type="number" min="0" max="999999" value="{{ product.stock_quantity if product.stock_quantity is not none else '' }}" required>
+      </label>
+      <label for="sizes">Available sizes
+        <input id="sizes" name="sizes" value="{{ product.sizes|join(', ') if product.sizes else '' }}" placeholder="39, 40, 41, 42" required>
+        <small>Comma-separated sizes</small>
+      </label>
+      <label for="colors">Colors
+        <input id="colors" name="colors" value="{{ product.colors|join(', ') if product.colors else '' }}" placeholder="Black, Lime" required>
+        <small>Comma-separated colors</small>
+      </label>
+      <label class="wide" for="description">Description
+        <textarea id="description" name="description" minlength="10" maxlength="2000" required>{{ product.description or '' }}</textarea>
+      </label>
+      <div class="image-field wide">
+        <label for="images">Product images
+          <input id="images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple {% if not edit %}required{% endif %}>
+          <small>JPG, PNG, or WebP. Maximum 5 MB each; up to 12 images. Upload in clockwise 360° sequence.</small>
+        </label>
+        <div class="image-preview" id="image-preview">
+          {% for image in product.image_paths or [] %}
+          <label class="existing-image">
+            <img src="{{ image }}" alt="Existing product image">
+            <span>Remove</span>
+            <input type="checkbox" name="remove_images" value="{{ image }}">
+          </label>
+          {% else %}
+          <span>Image preview</span>
+          {% endfor %}
+        </div>
+      </div>
+      <label class="publish-check wide">
+        <input name="published" type="checkbox" {% if product.published is not defined or product.published %}checked{% endif %}>
+        Published on storefront
+      </label>
+    </div>
+    <button class="button" type="submit">{{ 'Save changes' if edit else 'Add shoe' }}</button>
+  </form>
+</section>
+<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+{% endblock %}
