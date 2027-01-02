@@ -126,9 +126,7 @@ function Header({ categories, onNavigate }) {
             {category.name}
           </button>
         ))}
-        <a className="mobile-admin" href="/admin/login">Admin</a>
       </nav>
-      <a className="admin-link" href="/admin/login">Admin</a>
     </header>
   );
 }
@@ -178,6 +176,7 @@ function ProductCard({ product, categories, index, onNavigate, reduceMotion }) {
             whileHover={reduceMotion ? undefined : { scale: 1.06 }}
             transition={{ duration: reduceMotion ? 0 : 0.45 }}
           />
+          {product.sold && <span className="sold-badge">SOLD</span>}
           <span>View shoe →</span>
         </div>
         <div className="card-copy">
@@ -195,6 +194,7 @@ function ProductCard({ product, categories, index, onNavigate, reduceMotion }) {
 
 function CategoryPage({ category, categories, onNavigate, reduceMotion }) {
   const { products, loading, error } = useProducts(category);
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [minimumPrice, setMinimumPrice] = useState("");
   const [maximumPrice, setMaximumPrice] = useState("");
@@ -213,14 +213,16 @@ function CategoryPage({ category, categories, onNavigate, reduceMotion }) {
     () => {
       const minimum = minimumPrice === "" ? null : Number(minimumPrice);
       const maximum = maximumPrice === "" ? null : Number(maximumPrice);
+      const normalizedQuery = searchQuery.trim().toLowerCase();
       return products.filter((product) => {
+        const matchesName = !normalizedQuery || product.name.toLowerCase().includes(normalizedQuery);
         const matchesSize = !selectedSize || product.sizes.includes(selectedSize);
         const matchesMinimum = minimum === null || product.price >= minimum;
         const matchesMaximum = maximum === null || product.price <= maximum;
-        return matchesSize && matchesMinimum && matchesMaximum;
+        return matchesName && matchesSize && matchesMinimum && matchesMaximum;
       });
     },
-    [products, selectedSize, minimumPrice, maximumPrice]
+    [products, searchQuery, selectedSize, minimumPrice, maximumPrice]
   );
   const priceRangeInvalid =
     minimumPrice !== "" &&
@@ -237,7 +239,7 @@ function CategoryPage({ category, categories, onNavigate, reduceMotion }) {
       transition={{ duration: reduceMotion ? 0 : 0.35 }}
     >
       <div className="category-heading">
-        <p>AB / Collection 2026</p>
+        <p>AB Brand {categoryName(categories, category)} Collection</p>
         <h1>{categoryName(categories, category)}</h1>
         <span>{filteredProducts.length} {filteredProducts.length === 1 ? "shoe" : "shoes"}</span>
       </div>
@@ -245,6 +247,16 @@ function CategoryPage({ category, categories, onNavigate, reduceMotion }) {
       {error && <div className="status-message error">{error}</div>}
       {!loading && !error && products.length > 0 && (
         <div className="collection-filters">
+          <div className="name-search">
+            <label htmlFor="shoe-name-search">Search by shoe name</label>
+            <input
+              id="shoe-name-search"
+              type="search"
+              placeholder="Type a shoe name"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+          </div>
           {availableSizes.length > 0 && (
             <div className="size-filter">
               <label htmlFor="shoe-size-filter">Filter by shoe size</label>
@@ -302,7 +314,7 @@ function CategoryPage({ category, categories, onNavigate, reduceMotion }) {
       {!loading && !error && products.length > 0 && filteredProducts.length === 0 && (
         <div className="empty-category">
           <h2>No shoes match these filters.</h2>
-          <p>Try another size or price range to see more of this collection.</p>
+          <p>Try another shoe name, size, or price range to see more of this collection.</p>
         </div>
       )}
       <div className="product-grid">
@@ -397,6 +409,7 @@ function ProductDetail({ productId, categories, onNavigate, reduceMotion }) {
         <motion.div className="detail-copy" initial={reduceMotion ? false : { opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }}>
           <p className="eyebrow">{categoryName(categories, product.category)}</p>
           <h1>{product.name}</h1>
+          {product.sold && <span className="sold-badge detail-sold-badge">SOLD</span>}
           <strong className="detail-price">PKR {product.price.toLocaleString("en-PK")}</strong>
           <p className="description">{product.description}</p>
           <div className="detail-spec">
@@ -427,8 +440,8 @@ function ProductDetail({ productId, categories, onNavigate, reduceMotion }) {
             <span>Stock</span>
             <p>{product.stock_quantity > 0 ? `${product.stock_quantity} pairs available` : "Currently unavailable"}</p>
           </div>
-          <button className="order-now" type="button" onClick={openOrderFlow}>
-            Order Now
+          <button className="order-now" type="button" onClick={openOrderFlow} disabled={product.sold}>
+            {product.sold ? "Sold" : "Order Now"}
           </button>
         </motion.div>
       </div>

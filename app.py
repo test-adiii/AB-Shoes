@@ -25,8 +25,27 @@ from flask import (
 )
 from flask_wtf.csrf import CSRFProtect
 from PIL import Image
+import cloudinary
+import cloudinary.uploader
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
+import turso_db
+from dotenv import load_dotenv
+load_dotenv()
+
+from urllib.parse import unquote, urlparse
+
+cloudinary_url = os.getenv("CLOUDINARY_URL")
+
+if cloudinary_url:
+    parsed_url = urlparse(cloudinary_url)
+
+    cloudinary.config(
+        cloud_name=parsed_url.hostname,
+        api_key=unquote(parsed_url.username or ""),
+        api_secret=unquote(parsed_url.password or ""),
+        secure=True,
+    )
 
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
@@ -43,6 +62,9 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", secrets.token_hex(32)),
         DATABASE=os.getenv("DATABASE_PATH", str(Path(app.instance_path) / "ab_shoes.db")),
+        DATABASE_MODE=os.getenv("DATABASE_MODE", "sqlite").lower(),
+        TURSO_DATABASE_URL=os.getenv("TURSO_DATABASE_URL"),
+        TURSO_AUTH_TOKEN=os.getenv("TURSO_AUTH_TOKEN"),
         ADMIN_USERNAME=os.getenv("ADMIN_USERNAME", "admin"),
         ADMIN_PASSWORD_HASH=os.getenv(
             "ADMIN_PASSWORD_HASH",
@@ -61,8 +83,18 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
 
     @app.before_request
     def load_database() -> None:
-        g.db = sqlite3.connect(app.config["DATABASE"])
-        g.db.row_factory = sqlite3.Row
+        if app.config["DATABASE_MODE"] == "turso":
+            database_url = app.config["TURSO_DATABASE_URL"]
+            auth_token = app.config["TURSO_AUTH_TOKEN"]
+
+            if not database_url or not auth_token:
+                raise RuntimeError("Turso database URL or authentication token is missing.")
+
+            g.db = turso_db.connect(database_url, auth_token)
+
+        else:
+            g.db = sqlite3.connect(app.config["DATABASE"])
+            g.db.row_factory = sqlite3.Row
 
     @app.teardown_request
     def close_database(_error: Optional[BaseException]) -> None:
@@ -70,7 +102,15 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
         if db is not None:
             db.close()
 
-    init_db(app)
+    if app.config["DATABASE_MODE"] == "turso":
+        init_turso_db(app)
+    elif app.config["DATABASE_MODE"] == "sqlite":
+        init_db(app)
+    else:
+        raise ValueError(
+            f"Unsupported DATABASE_MODE: {app.config['DATABASE_MODE']}"
+        )
+
     register_routes(app)
     return app
 
@@ -94,6 +134,7 @@ def init_db(app: Flask) -> None:
                 image_path TEXT NOT NULL DEFAULT '',
                 image_paths TEXT NOT NULL DEFAULT '[]',
                 published INTEGER NOT NULL DEFAULT 1,
+                sold INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
@@ -135,6 +176,7 @@ def init_db(app: Flask) -> None:
             "image_path": "TEXT NOT NULL DEFAULT ''",
             "image_paths": "TEXT NOT NULL DEFAULT '[]'",
             "published": "INTEGER NOT NULL DEFAULT 1",
+            "sold": "INTEGER NOT NULL DEFAULT 0",
             "created_at": "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
             "updated_at": "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         }
@@ -157,6 +199,60 @@ def init_db(app: Flask) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def init_turso_db(app: Flask) -> None:
+    database_url = app.config["TURSO_DATABASE_URL"]
+    auth_token = app.config["TURSO_AUTH_TOKEN"]
+
+    if not database_url or not auth_token:
+        raise RuntimeError("Turso database credentials are missing.")
+
+    db = turso_db.connect(database_url, auth_token)
+
+    try:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                price REAL NOT NULL,
+                description TEXT NOT NULL,
+                sizes TEXT NOT NULL DEFAULT '[]',
+                colors TEXT NOT NULL DEFAULT '[]',
+                stock_quantity INTEGER NOT NULL DEFAULT 0,
+                image_path TEXT NOT NULL DEFAULT '',
+                image_paths TEXT NOT NULL DEFAULT '[]',
+                published INTEGER NOT NULL DEFAULT 1,
+                sold INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL UNIQUE,
+                position INTEGER NOT NULL DEFAULT 0,
+                active INTEGER NOT NULL DEFAULT 1
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT ''
+            )
+        """)
+
+        db.commit()
+        print("Turso database tables initialized successfully.")
+
+    finally:
+        db.close()
+
 
 
 def seed_products(db: sqlite3.Connection) -> None:
@@ -574,6 +670,28 @@ def register_routes(app: Flask) -> None:
         flash("Product hidden.", "success")
         return redirect(url_for("admin_dashboard"))
 
+    @app.route("/admin/products/<int:product_id>/sold", methods=["POST"])
+    @admin_required
+    def admin_product_sold(product_id: int):
+        g.db.execute(
+            "UPDATE products SET sold = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (product_id,),
+        )
+        g.db.commit()
+        flash("Product marked sold.", "success")
+        return redirect(url_for("admin_dashboard"))
+
+    @app.route("/admin/products/<int:product_id>/unsold", methods=["POST"])
+    @admin_required
+    def admin_product_unsold(product_id: int):
+        g.db.execute(
+            "UPDATE products SET sold = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (product_id,),
+        )
+        g.db.commit()
+        flash("Product marked available.", "success")
+        return redirect(url_for("admin_dashboard"))
+
     @app.errorhandler(404)
     def not_found(_error):
         return render_template("404.html"), 404
@@ -605,6 +723,7 @@ def serialize_product(row: sqlite3.Row) -> Dict[str, Any]:
         "image_path": row["image_path"],
         "image_paths": image_paths,
         "published": bool(row["published"]),
+        "sold": bool(row["sold"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -709,28 +828,49 @@ def parse_csv(value: str) -> List[str]:
 
 def save_upload(upload) -> str:
     data = upload.read(MAX_IMAGE_BYTES + 1)
+
     if len(data) > MAX_IMAGE_BYTES:
         raise ValueError("Image must be 5 MB or smaller.")
+
     if not data:
         raise ValueError("The uploaded image is empty.")
+
     if upload.mimetype not in ALLOWED_IMAGE_TYPES:
         raise ValueError("Only JPG, PNG, and WebP images are allowed.")
+
     try:
         with Image.open(io.BytesIO(data)) as image:
             image.verify()
             image_format = image.format
     except Exception as error:
         raise ValueError("The uploaded file is not a valid image.") from error
+
     if image_format not in ("JPEG", "PNG", "WEBP"):
         raise ValueError("Only JPG, PNG, and WebP images are allowed.")
 
-    extension = ALLOWED_IMAGE_TYPES[upload.mimetype]
-    filename = f"{uuid.uuid4().hex}.{extension}"
-    upload_dir = Path(current_app.root_path) / "static" / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = secure_filename(filename)
-    (upload_dir / safe_name).write_bytes(data)
-    return f"/static/uploads/{safe_name}"
+    try:
+        result = cloudinary.uploader.upload(
+            io.BytesIO(data),
+            folder="ab-brand-shoes",
+            public_id=uuid.uuid4().hex,
+            resource_type="image",
+            overwrite=False,
+        )
+
+        image_url = result.get("secure_url")
+
+        if not image_url:
+            raise ValueError("Cloudinary did not return an image URL.")
+
+        return image_url
+
+    except ValueError:
+        raise
+    except Exception as error:
+        current_app.logger.exception("Cloudinary image upload failed")
+        raise ValueError(
+            "Image upload failed. Please try again."
+        ) from error
 
 
 def insert_product(values: Dict[str, Any]) -> int:

@@ -43,14 +43,19 @@
           <td><span class="category-tag">{{ product.category }}</span></td>
           <td>PKR {{ "{:,.0f}".format(product.price) }}</td>
           <td>{{ product.stock_quantity }}</td>
-          <td><span class="status {{ 'published' if product.published else 'hidden' }}">{{ 'Published' if product.published else 'Hidden' }}</span></td>
+          <td><span class="status {{ 'sold' if product.sold and product.published else ('published' if product.published else 'hidden') }}">{{ 'Sold' if product.sold and product.published else ('Published' if product.published else 'Hidden') }}</span></td>
           <td>
             <div class="action-group">
               <a href="{{ url_for('admin_product_edit', product_id=product.id) }}">Edit</a>
-              {% if product.published %}
-              <form method="post" action="{{ url_for('admin_product_hide', product_id=product.id) }}">
+              {% if product.published and product.sold %}
+              <form method="post" action="{{ url_for('admin_product_unsold', product_id=product.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit">Hide</button>
+                <button type="submit">Unsold</button>
+              </form>
+              {% elif product.published %}
+              <form method="post" action="{{ url_for('admin_product_sold', product_id=product.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Sold</button>
               </form>
               {% else %}
               <form method="post" action="{{ url_for('admin_product_publish', product_id=product.id) }}">

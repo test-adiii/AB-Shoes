@@ -150,6 +150,7 @@ th { color: var(--muted); font-size: .72rem; letter-spacing: .08em; text-transfo
   text-transform: uppercase;
 }
 .status.published { border-color: #81a900; background: #eaffab; }
+.status.sold { color: #fff; border-color: #b41414; background: #d52b2b; }
 .status.hidden { color: #666; background: #eee; }
 .action-group { display: flex; align-items: center; gap: .7rem; white-space: nowrap; }
 .action-group a, .action-group button {

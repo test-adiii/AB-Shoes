@@ -5,20 +5,33 @@ import pytest
 from PIL import Image
 from werkzeug.security import generate_password_hash
 
+import app as app_module
 from app import create_app
 
 
 @pytest.fixture()
-def app(tmp_path):
+def app(tmp_path, monkeypatch):
+
+    # Prevent test images from being uploaded to real Cloudinary
+    monkeypatch.setattr(
+        app_module.cloudinary.uploader,
+        "upload",
+        lambda *args, **kwargs: {
+            "secure_url": "https://res.cloudinary.com/test/image/upload/test.png"
+        },
+    )
+
     application = create_app(
         {
             "TESTING": True,
+            "DATABASE_MODE": "sqlite",
             "DATABASE": str(tmp_path / "test.db"),
             "WTF_CSRF_ENABLED": False,
             "ADMIN_USERNAME": "test-admin",
             "ADMIN_PASSWORD_HASH": generate_password_hash("test-password"),
         }
     )
+
     yield application
 
 
@@ -89,3 +102,29 @@ def test_admin_login_and_product_creation(client, app):
 def test_category_api_rejects_invalid_category(client):
     response = client.get("/api/products?category=other")
     assert response.status_code == 400
+
+
+def test_admin_sold_toggle_keeps_product_published(client, app):
+    assert login(client).status_code == 302
+    product_id = client.get("/api/products").json[0]["id"]
+    response = client.post(
+        f"/admin/products/{product_id}/sold", follow_redirects=False
+    )
+    assert response.status_code == 302
+    with sqlite3.connect(app.config["DATABASE"]) as db:
+        row = db.execute(
+            "SELECT published, sold FROM products WHERE id=?", (product_id,)
+        ).fetchone()
+    assert row == (1, 1)
+    product = next(
+        item for item in client.get("/api/products").json if item["id"] == product_id
+    )
+    assert product["sold"] is True
+    response = client.post(
+        f"/admin/products/{product_id}/unsold", follow_redirects=False
+    )
+    assert response.status_code == 302
+    product = next(
+        item for item in client.get("/api/products").json if item["id"] == product_id
+    )
+    assert product["sold"] is False
